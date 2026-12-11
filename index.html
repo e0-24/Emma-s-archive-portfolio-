@@ -97,7 +97,44 @@ html[lang=zh] h1,html[lang=zh] h2,html[lang=zh] h3{font-family:"Noto Serif SC","
 html[lang=zh] .tx p,html[lang=zh] .sobre p,html[lang=zh] .v li{line-height:1.85}
 html[lang=zh] #inicio h1{letter-spacing:.06em;font-size:clamp(1.9rem,5vw,3.6rem);max-width:12em}
 @media (prefers-reduced-motion:reduce){.arriba{transition:none}}
+
+/* ===== MOTION GRAPHICS ===== */
+/* título: entrada palabra a palabra + resplandor suave */
+html.js #inicio h1{animation:resplandor 6s 2.4s ease-in-out infinite}
+#inicio h1 .w{display:inline-block;opacity:0;transform:translateY(.55em) scale(.96);filter:blur(8px);animation:palabra 1.1s cubic-bezier(.2,.7,.2,1) forwards;animation-delay:calc(var(--i,0)*.13s + .15s)}
+@keyframes palabra{to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes resplandor{0%,100%{text-shadow:0 2px 14px rgba(10,30,120,.55)}50%{text-shadow:0 2px 14px rgba(10,30,120,.55),0 0 30px rgba(224,88,159,.5)}}
+/* aparición al hacer scroll */
+.rv{opacity:0;transform:translateY(30px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+h2.rv::after{width:0;transition:width .9s .35s cubic-bezier(.2,.7,.2,1)}
+h2.rv.in::after{width:84px}
+/* fichas de proyecto */
+.p{position:relative;transition:opacity .8s ease,transform .45s cubic-bezier(.2,.7,.2,1),border-color .4s,box-shadow .4s}
+.p::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.13),transparent 60%)}
+.p .tx h3{transition:letter-spacing .45s ease,color .3s}
+.p.in .g img{animation:aparece .8s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(.3s + var(--k,0)*.09s)}
+@keyframes aparece{from{opacity:0;transform:translateY(22px) scale(.95)}}
+.g img{transition:transform .45s cubic-bezier(.2,.7,.2,1),box-shadow .45s}
+@media (hover:hover){
+ .p.in:hover{transform:translateY(-6px);border-color:rgba(224,88,159,.55);box-shadow:0 22px 48px -18px rgba(0,8,50,.6),0 0 0 1px rgba(224,88,159,.25),inset 0 1px 0 rgba(255,255,255,.2)}
+ .p:hover::before{opacity:1}
+ .p:hover .tx h3{letter-spacing:.1em}
+ .g img:hover{transform:scale(1.045);box-shadow:0 16px 34px rgba(0,8,50,.5);position:relative;z-index:2}
+}
+/* visor de imágenes */
+dialog[open]{animation:visor .35s cubic-bezier(.2,.7,.2,1)}
+dialog[open]::backdrop{animation:velo .35s ease}
+@keyframes visor{from{opacity:0;transform:scale(.94)}}
+@keyframes velo{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){
+ html.js #inicio h1,#inicio h1 .w,.rv,.p,.p::before,.g img,.p .tx h3,dialog[open],dialog[open]::backdrop,h2.rv::after{animation:none!important;transition:none!important}
+ #inicio h1 .w,.rv{opacity:1!important;transform:none!important;filter:none!important}
+ h2.rv::after{width:84px}
+ .p.in:hover,.g img:hover{transform:none}
+}
 </style>
+<script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
 <div id="luces" aria-hidden="true"></div>
@@ -218,6 +255,47 @@ var up=document.querySelector('.arriba');
 function chk(){up.classList.toggle('ver',(window.pageYOffset||document.documentElement.scrollTop)>600)}
 window.addEventListener('scroll',chk,{passive:true});chk();
 up.addEventListener('click',function(){window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
+})();
+</script>
+<script>
+(function(){
+var RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* título: se parte en palabras (o caracteres en chino) y se vuelve a partir al cambiar de idioma */
+var h=document.querySelector('#inicio h1');
+function split(){
+ if(!h||h.querySelector('.w'))return;
+ var t=h.textContent.trim(),zh=document.documentElement.lang==='zh';
+ var parts=zh?Array.from(t):t.split(/\s+/),f=document.createDocumentFragment();
+ parts.forEach(function(w,i){
+  var s=document.createElement('span');s.className='w';s.style.setProperty('--i',i);s.textContent=w;f.appendChild(s);
+  if(!zh&&i<parts.length-1)f.appendChild(document.createTextNode(' '));
+ });
+ h.textContent='';h.appendChild(f);
+}
+if(h&&!RM){split();new MutationObserver(split).observe(h,{childList:true})}
+/* aparición escalonada al hacer scroll */
+var sel='.v,.p,.cat>h2,.bloque>h2,.chips,footer h2,footer .btn';
+var els=[].slice.call(document.querySelectorAll(sel));
+els.forEach(function(e){[].forEach.call(e.querySelectorAll('.g img'),function(im,k){im.style.setProperty('--k',k)})});
+if(!RM&&'IntersectionObserver' in window){
+ var io=new IntersectionObserver(function(es){
+  var n=0;
+  es.forEach(function(en){
+   if(!en.isIntersecting)return;
+   var e=en.target;e.style.transitionDelay=Math.min(n++,5)*90+'ms';e.classList.add('in');io.unobserve(e);
+   setTimeout(function(){e.style.transitionDelay=''},1400);
+  });
+ },{threshold:.12,rootMargin:'0px 0px -6% 0px'});
+ els.forEach(function(e){e.classList.add('rv');io.observe(e)});
+}
+/* foco de luz que sigue al cursor en las fichas */
+if(!RM){
+ document.addEventListener('pointermove',function(ev){
+  var p=ev.target.closest&&ev.target.closest('.p');if(!p)return;
+  var r=p.getBoundingClientRect();
+  p.style.setProperty('--mx',(ev.clientX-r.left)+'px');p.style.setProperty('--my',(ev.clientY-r.top)+'px');
+ },{passive:true});
+}
 })();
 </script>
 </body>
